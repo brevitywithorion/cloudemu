@@ -2133,7 +2133,13 @@ func extractBoundary(ct string) string {
 	for _, part := range strings.Split(ct, ";") {
 		part = strings.TrimSpace(part)
 		if strings.HasPrefix(part, "boundary=") {
-			return strings.Trim(strings.TrimPrefix(part, "boundary="), `"`)
+			b := strings.TrimPrefix(part, "boundary=")
+			// gcloud (Python's email package) sends the boundary in single quotes.
+			if len(b) >= 2 && b[0] == '\'' && b[len(b)-1] == '\'' {
+				return b[1 : len(b)-1]
+			}
+
+			return strings.Trim(b, `"`)
 		}
 	}
 
