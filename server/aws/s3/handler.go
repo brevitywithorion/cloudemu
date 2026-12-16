@@ -34,6 +34,8 @@ const (
 	xmlns          = "http://s3.amazonaws.com/doc/2006-03-01/"
 	// maxPutObjectSize caps PutObject bodies at 5 GiB (S3 single-PUT limit).
 	maxPutObjectSize = 5 << 30
+	// maxObjectKeyBytes is S3's limit on the UTF-8 length of an object key.
+	maxObjectKeyBytes = 1024
 	// maxUploadPartNumber is S3's upper bound on multipart part numbers.
 	maxUploadPartNumber = 10000
 	// minBucketNameLen / maxBucketNameLen bound a general-purpose bucket name.
@@ -583,7 +585,23 @@ func (h *Handler) listObjects(w http.ResponseWriter, r *http.Request, bucket str
 	wire.WriteXML(w, http.StatusOK, resp)
 }
 
+// keyTooLong writes 400 KeyTooLongError and reports true when key is longer
+// than S3 allows.
+func keyTooLong(w http.ResponseWriter, key string) bool {
+	if len(key) <= maxObjectKeyBytes {
+		return false
+	}
+
+	writeError(w, http.StatusBadRequest, "KeyTooLongError", "Your key is too long")
+
+	return true
+}
+
 func (h *Handler) putObject(w http.ResponseWriter, r *http.Request, bucket, key string) {
+	if keyTooLong(w, key) {
+		return
+	}
+
 	limited := http.MaxBytesReader(w, r.Body, maxPutObjectSize)
 
 	data, err := io.ReadAll(limited)
@@ -1362,6 +1380,10 @@ func (h *Handler) deleteOneObject(
 }
 
 func (h *Handler) copyObject(w http.ResponseWriter, r *http.Request, bucket, key string) {
+	if keyTooLong(w, key) {
+		return
+	}
+
 	srcBucket, srcKey, srcVersionID := parseCopySource(r.Header.Get("X-Amz-Copy-Source"))
 	if srcBucket == "" || srcKey == "" {
 		writeError(w, http.StatusBadRequest, "InvalidArgument", "invalid copy source")
@@ -1755,6 +1777,10 @@ type multipartTagger interface {
 }
 
 func (h *Handler) createMultipartUpload(w http.ResponseWriter, r *http.Request, bucket, key string) {
+	if keyTooLong(w, key) {
+		return
+	}
+
 	contentType := r.Header.Get("Content-Type")
 	if contentType == "" {
 		contentType = defaultContentType
