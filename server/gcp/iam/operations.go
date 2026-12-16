@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"time"
@@ -26,7 +27,19 @@ const (
 
 	defaultPageSize = 100
 	maxPageSize     = 1000
+
+	// Service account ID length bounds from serviceAccounts.create.
+	minAccountIDLen = 6
+	maxAccountIDLen = 30
 )
+
+// accountIDRe matches a service account ID: a lowercase letter, then lowercase
+// letters, digits and '-', not ending with '-'.
+var accountIDRe = regexp.MustCompile(`^[a-z]([-a-z0-9]*[a-z0-9])?$`)
+
+func validAccountID(id string) bool {
+	return len(id) >= minAccountIDLen && len(id) <= maxAccountIDLen && accountIDRe.MatchString(id)
+}
 
 // --- ServiceAccounts ---
 
@@ -39,6 +52,12 @@ func (h *Handler) createServiceAccount(w http.ResponseWriter, r *http.Request, p
 	if in.AccountID == "" {
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT",
 			"accountId is required")
+		return
+	}
+
+	if !validAccountID(in.AccountID) {
+		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT",
+			"accountId must be 6-30 characters matching [a-z]([-a-z0-9]*[a-z0-9])")
 		return
 	}
 
