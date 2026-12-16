@@ -2,6 +2,7 @@ package kms
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
 
 	cerrors "github.com/stackshy/cloudemu/v2/errors"
@@ -41,6 +42,26 @@ func invalidArg(w http.ResponseWriter, msg string) {
 	gcprest.WriteError(w, http.StatusBadRequest, "invalid", msg)
 }
 
+// resourceIDRe matches a KeyRing or CryptoKey ID: 1 to 63 characters from
+// [a-zA-Z0-9_-].
+var resourceIDRe = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,63}$`)
+
+// validResourceID checks the query parameter param (keyRingId or cryptoKeyId)
+// and writes a 400 when it is missing or not a valid ID.
+func validResourceID(w http.ResponseWriter, param, id string) bool {
+	if id == "" {
+		invalidArg(w, param+" is required")
+		return false
+	}
+
+	if !resourceIDRe.MatchString(id) {
+		invalidArg(w, param+" must be 1-63 characters from [a-zA-Z0-9_-]")
+		return false
+	}
+
+	return true
+}
+
 // maskHas reports whether an update mask names any of the given field aliases.
 // An empty mask means "update every field present in the body".
 func maskHas(mask string, fields ...string) bool {
@@ -64,8 +85,7 @@ func maskHas(mask string, fields ...string) bool {
 
 func (h *Handler) createKeyRing(w http.ResponseWriter, r *http.Request, rt *route) {
 	id := r.URL.Query().Get("keyRingId")
-	if id == "" {
-		invalidArg(w, "keyRingId is required")
+	if !validResourceID(w, "keyRingId", id) {
 		return
 	}
 
@@ -105,8 +125,7 @@ func (h *Handler) listKeyRings(w http.ResponseWriter, rt *route) {
 
 func (h *Handler) createCryptoKey(w http.ResponseWriter, r *http.Request, rt *route) {
 	id := r.URL.Query().Get("cryptoKeyId")
-	if id == "" {
-		invalidArg(w, "cryptoKeyId is required")
+	if !validResourceID(w, "cryptoKeyId", id) {
 		return
 	}
 
