@@ -143,7 +143,7 @@ func (h *Handler) listPrivateIPs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	ocirest.WriteJSON(w, r, http.StatusOK, paginate(w, r, out))
+	writePage(w, r, out)
 }
 
 // privateIPFilter is the set of narrowing parameters ListPrivateIps accepts.

@@ -1418,3 +1418,18 @@ func TestDriverWithoutOCICapabilitiesIsNotImplemented(t *testing.T) {
 // capabilities. The embedded interface is nil: the handler must refuse before
 // it reaches any method.
 type bareDriver struct{ netdriver.Networking }
+
+func TestPaginationRejectsUnknownPageToken(t *testing.T) {
+	f := newFixture(t)
+	f.newVCN()
+
+	for _, token := range []string{"garbage", "-1", "1.5"} {
+		w := f.do(http.MethodGet, "/20160918/vcns?compartmentId="+compartment+"&page="+token, nil)
+		require.Equal(t, http.StatusBadRequest, w.Code, "page=%s", token)
+		assert.Equal(t, "InvalidParameter", decode(t, w)["code"], "page=%s", token)
+	}
+
+	w := f.do(http.MethodGet, "/20160918/vcns?compartmentId="+compartment+"&page=0", nil)
+	require.Equal(t, http.StatusOK, w.Code, "page=0 is the first page")
+	assert.Len(t, decodeList(t, w), 1)
+}
