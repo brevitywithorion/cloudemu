@@ -755,6 +755,12 @@ func (h *Handler) listVNets(w http.ResponseWriter, r *http.Request, rp azurearm.
 //nolint:gocritic // rp is a request-scoped value
 func (h *Handler) deleteVNet(w http.ResponseWriter, r *http.Request, rp azurearm.ResourcePath) {
 	info, err := findVNetInGroup(r.Context(), h.net, rp.ResourceGroup, rp.ResourceName)
+	if cerrors.IsNotFound(err) {
+		// ARM answers 204 for a delete of a resource that does not exist.
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
 	if err != nil {
 		azurearm.WriteCErr(w, err)
 		return
@@ -1531,6 +1537,12 @@ func (h *Handler) listNSGs(w http.ResponseWriter, r *http.Request, rp azurearm.R
 //nolint:gocritic // rp is a request-scoped value
 func (h *Handler) deleteNSG(w http.ResponseWriter, r *http.Request, rp azurearm.ResourcePath) {
 	info, err := findNSGInGroup(r.Context(), h.net, rp.ResourceGroup, rp.ResourceName)
+	if cerrors.IsNotFound(err) {
+		// ARM answers 204 for a delete of a resource that does not exist.
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
 	if err != nil {
 		azurearm.WriteCErr(w, err)
 		return
