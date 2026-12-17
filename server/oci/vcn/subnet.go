@@ -36,6 +36,10 @@ func (h *Handler) createSubnet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !requireValidDNSLabel(w, r, req.DNSLabel) {
+		return
+	}
+
 	info, err := h.net.CreateSubnet(r.Context(), netdriver.SubnetConfig{
 		VPCID:            req.VCNID,
 		CIDRBlock:        req.CIDRBlock,
